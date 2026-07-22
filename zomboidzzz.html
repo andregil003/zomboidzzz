@@ -1,0 +1,1183 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PZ Server Manager</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Barlow:wght@400;500;600;700&display=swap');
+
+  :root {
+    --bg: #0e0f0e;
+    --bg2: #151715;
+    --bg3: #1c1f1c;
+    --border: #2a2f2a;
+    --accent: #7ec84a;
+    --accent2: #4a8c1c;
+    --warn: #e09a2a;
+    --danger: #c94a3a;
+    --text: #d4ddd4;
+    --text2: #7a8f7a;
+    --mono: 'Share Tech Mono', monospace;
+    --sans: 'Barlow', sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 14px;
+    min-height: 100vh;
+  }
+
+  /* HEADER */
+  header {
+    background: var(--bg2);
+    border-bottom: 1px solid var(--border);
+    padding: 0 24px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    height: 52px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .logo {
+    font-family: var(--mono);
+    font-size: 16px;
+    color: var(--accent);
+    letter-spacing: .05em;
+  }
+  .logo span { color: var(--text2); }
+  .server-badge {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 3px 10px;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--accent);
+  }
+  .header-actions { margin-left: auto; display: flex; gap: 8px; }
+
+  /* LOAD SCREEN */
+  #load-screen {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: calc(100vh - 52px);
+    gap: 32px;
+    padding: 40px 24px;
+  }
+  .load-title {
+    font-family: var(--mono);
+    font-size: 13px;
+    color: var(--text2);
+    text-transform: uppercase;
+    letter-spacing: .15em;
+  }
+  .load-cards {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    max-width: 600px;
+    width: 100%;
+  }
+  .load-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 20px;
+    cursor: pointer;
+    transition: border-color .15s, background .15s;
+    position: relative;
+  }
+  .load-card:hover { border-color: var(--accent2); background: var(--bg3); }
+  .load-card input[type=file] {
+    position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%;
+  }
+  .load-card-icon { font-size: 22px; margin-bottom: 8px; }
+  .load-card-title { font-weight: 600; font-size: 14px; color: var(--text); margin-bottom: 4px; }
+  .load-card-sub { font-size: 12px; color: var(--text2); line-height: 1.5; }
+  .load-card.loaded { border-color: var(--accent); }
+  .load-card.loaded .load-card-title { color: var(--accent); }
+  .load-status {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--text2);
+    text-align: center;
+  }
+  .load-status.ok { color: var(--accent); }
+
+  /* MAIN EDITOR */
+  #editor { display: none; }
+
+  .layout {
+    display: grid;
+    grid-template-columns: 200px 1fr;
+    min-height: calc(100vh - 52px);
+  }
+
+  /* SIDEBAR */
+  .sidebar {
+    background: var(--bg2);
+    border-right: 1px solid var(--border);
+    padding: 16px 0;
+    position: sticky;
+    top: 52px;
+    height: calc(100vh - 52px);
+    overflow-y: auto;
+  }
+  .sidebar-section {
+    padding: 6px 16px 2px;
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--text2);
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    margin-top: 10px;
+  }
+  .nav-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 16px;
+    cursor: pointer;
+    font-size: 13px;
+    color: var(--text2);
+    transition: background .1s, color .1s;
+    border-left: 2px solid transparent;
+  }
+  .nav-item:hover { background: var(--bg3); color: var(--text); }
+  .nav-item.active { color: var(--accent); border-left-color: var(--accent); background: var(--bg3); }
+  .nav-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--border); flex-shrink: 0; }
+  .nav-item.active .nav-dot { background: var(--accent); }
+
+  /* CONTENT */
+  .content { padding: 28px 32px; max-width: 900px; }
+
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  .section-title {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text2);
+    text-transform: uppercase;
+    letter-spacing: .12em;
+    margin-bottom: 16px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .field-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+    margin-bottom: 24px;
+  }
+  .field-grid.single { grid-template-columns: 1fr; }
+  .field-grid.three { grid-template-columns: 1fr 1fr 1fr; }
+
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .field label {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text2);
+    text-transform: uppercase;
+    letter-spacing: .06em;
+  }
+  .field .hint {
+    font-size: 11px;
+    color: #4a5a4a;
+    line-height: 1.4;
+    margin-top: -2px;
+  }
+
+  input[type=text], input[type=number], input[type=password], select, textarea {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 13px;
+    padding: 7px 10px;
+    outline: none;
+    transition: border-color .15s;
+    width: 100%;
+  }
+  input:focus, select:focus, textarea:focus { border-color: var(--accent2); }
+  select option { background: var(--bg3); }
+  textarea { resize: vertical; font-family: var(--mono); font-size: 12px; }
+
+  .toggle-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 14px;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    margin-bottom: 8px;
+  }
+  .toggle-label { font-size: 13px; color: var(--text); }
+  .toggle-hint { font-size: 11px; color: var(--text2); margin-top: 2px; }
+  .toggle {
+    position: relative;
+    width: 36px;
+    height: 20px;
+    flex-shrink: 0;
+  }
+  .toggle input { opacity: 0; width: 0; height: 0; }
+  .toggle-slider {
+    position: absolute;
+    inset: 0;
+    background: var(--border);
+    border-radius: 20px;
+    cursor: pointer;
+    transition: background .2s;
+  }
+  .toggle-slider:before {
+    content: '';
+    position: absolute;
+    left: 3px;
+    top: 3px;
+    width: 14px;
+    height: 14px;
+    background: var(--text2);
+    border-radius: 50%;
+    transition: transform .2s, background .2s;
+  }
+  .toggle input:checked + .toggle-slider { background: var(--accent2); }
+  .toggle input:checked + .toggle-slider:before { transform: translateX(16px); background: var(--accent); }
+
+  /* SLIDER */
+  .slider-wrap { display: flex; gap: 10px; align-items: center; }
+  input[type=range] {
+    flex: 1;
+    appearance: none;
+    height: 4px;
+    background: var(--border);
+    border-radius: 2px;
+    outline: none;
+    border: none;
+    padding: 0;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    appearance: none;
+    width: 14px;
+    height: 14px;
+    background: var(--accent);
+    border-radius: 50%;
+    cursor: pointer;
+  }
+  .slider-val {
+    font-family: var(--mono);
+    font-size: 13px;
+    color: var(--accent);
+    min-width: 36px;
+    text-align: right;
+  }
+
+  /* MODS */
+  .mod-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 16px;
+    max-height: 340px;
+    overflow-y: auto;
+    padding-right: 4px;
+  }
+  .mod-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 8px 12px;
+  }
+  .mod-item .mod-id { font-family: var(--mono); font-size: 12px; color: var(--accent); flex: 1; }
+  .mod-item .mod-workshop { font-size: 11px; color: var(--text2); min-width: 90px; }
+  .mod-remove {
+    background: none;
+    border: none;
+    color: var(--text2);
+    cursor: pointer;
+    font-size: 16px;
+    line-height: 1;
+    padding: 0 2px;
+    transition: color .15s;
+  }
+  .mod-remove:hover { color: var(--danger); }
+
+  .add-mod-box {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 14px;
+    margin-bottom: 12px;
+  }
+  .add-mod-box textarea {
+    width: 100%;
+    height: 90px;
+    margin-bottom: 8px;
+    font-size: 12px;
+  }
+
+  /* BUTTONS */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 16px;
+    border-radius: 5px;
+    border: none;
+    font-family: var(--sans);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: opacity .15s, background .15s;
+  }
+  .btn:hover { opacity: .85; }
+  .btn-primary { background: var(--accent2); color: #0e1a06; }
+  .btn-outline {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text2);
+  }
+  .btn-outline:hover { border-color: var(--accent2); color: var(--text); }
+  .btn-danger { background: var(--danger); color: #fff; }
+  .btn-warn { background: var(--warn); color: #1a0f00; }
+  .btn-sm { padding: 5px 10px; font-size: 12px; }
+
+  .actions-bar {
+    display: flex;
+    gap: 10px;
+    margin-top: 32px;
+    padding-top: 20px;
+    border-top: 1px solid var(--border);
+    flex-wrap: wrap;
+  }
+
+  .toast {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    background: var(--bg2);
+    border: 1px solid var(--accent);
+    border-radius: 6px;
+    padding: 12px 18px;
+    font-family: var(--mono);
+    font-size: 13px;
+    color: var(--accent);
+    z-index: 999;
+    opacity: 0;
+    transform: translateY(10px);
+    transition: opacity .25s, transform .25s;
+    pointer-events: none;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+
+  /* LOOT GRID */
+  .loot-item {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .loot-item label { font-size: 11px; font-weight: 600; color: var(--text2); text-transform: uppercase; letter-spacing: .06em; }
+
+  /* XP GRID */
+  .xp-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin-bottom: 24px;
+  }
+
+  ::-webkit-scrollbar { width: 5px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+  .badge-warn { display: inline-block; background: #3a2800; color: var(--warn); border-radius: 4px; padding: 2px 8px; font-size: 11px; font-family: var(--mono); margin-bottom: 12px; }
+  .badge-ok { display: inline-block; background: #0d2200; color: var(--accent); border-radius: 4px; padding: 2px 8px; font-size: 11px; font-family: var(--mono); margin-bottom: 12px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">PZ<span>//</span>MANAGER</div>
+  <div class="server-badge" id="header-servername">sin servidor</div>
+  <div class="header-actions">
+    <button class="btn btn-outline btn-sm" onclick="resetAll()">↩ Cargar otro</button>
+    <button class="btn btn-primary btn-sm" onclick="downloadAll()">⬇ Descargar archivos</button>
+  </div>
+</header>
+
+<!-- LOAD SCREEN -->
+<div id="load-screen">
+  <div class="load-title">Carga los archivos de tu servidor</div>
+  <div class="load-cards">
+    <div class="load-card" id="card-ini">
+      <input type="file" accept=".ini" onchange="loadINI(this)">
+      <div class="load-card-icon">⚙️</div>
+      <div class="load-card-title" id="ini-label">Cargar .ini</div>
+      <div class="load-card-sub">Ejemplo: zomboidzzz.ini<br>Está en C:\Users\andre\Zomboid\Server\</div>
+    </div>
+    <div class="load-card" id="card-lua">
+      <input type="file" accept=".lua" onchange="loadLUA(this)">
+      <div class="load-card-icon">🗺️</div>
+      <div class="load-card-title" id="lua-label">Cargar _SandboxVars.lua</div>
+      <div class="load-card-sub">Ejemplo: zomboidzzz_SandboxVars.lua<br>Misma carpeta</div>
+    </div>
+  </div>
+  <div class="load-status" id="load-status">Carga ambos archivos para continuar</div>
+  <button class="btn btn-primary" id="btn-enter" style="display:none" onclick="showEditor()">Abrir editor →</button>
+</div>
+
+<!-- EDITOR -->
+<div id="editor">
+  <div class="layout">
+    <nav class="sidebar">
+      <div class="sidebar-section">Servidor</div>
+      <div class="nav-item active" onclick="showTab('general')"><span class="nav-dot"></span>General</div>
+      <div class="nav-item" onclick="showTab('red')"><span class="nav-dot"></span>Red & Jugadores</div>
+      <div class="nav-item" onclick="showTab('mods')"><span class="nav-dot"></span>Mods</div>
+
+      <div class="sidebar-section">Sandbox</div>
+      <div class="nav-item" onclick="showTab('zombies')"><span class="nav-dot"></span>Zombies</div>
+      <div class="nav-item" onclick="showTab('mundo')"><span class="nav-dot"></span>Mundo & Tiempo</div>
+      <div class="nav-item" onclick="showTab('loot')"><span class="nav-dot"></span>Loot</div>
+      <div class="nav-item" onclick="showTab('xp')"><span class="nav-dot"></span>XP & Habilidades</div>
+
+      <div class="sidebar-section">Avanzado</div>
+      <div class="nav-item" onclick="showTab('raw')"><span class="nav-dot"></span>Editor Raw</div>
+    </nav>
+
+    <div class="content">
+
+      <!-- GENERAL -->
+      <div class="tab-panel active" id="tab-general">
+        <div class="section-title">Configuración General</div>
+        <div class="field-grid">
+          <div class="field">
+            <label>Nombre del servidor (PublicName)</label>
+            <input type="text" id="ini-PublicName" oninput="syncIni('PublicName',this.value); document.getElementById('header-servername').textContent=this.value">
+          </div>
+          <div class="field">
+            <label>Contraseña (Password)</label>
+            <input type="password" id="ini-Password" placeholder="dejar vacío = sin contraseña" oninput="syncIni('Password',this.value)">
+          </div>
+          <div class="field">
+            <label>Mensaje de bienvenida</label>
+            <input type="text" id="ini-ServerWelcomeMessage" oninput="syncIni('ServerWelcomeMessage',this.value)">
+          </div>
+          <div class="field">
+            <label>Mapa (Map)</label>
+            <input type="text" id="ini-Map" oninput="syncIni('Map',this.value)">
+            <span class="hint">Por defecto: Muldraugh, KY</span>
+          </div>
+        </div>
+
+        <div class="toggle-row">
+          <div><div class="toggle-label">Servidor Público (Public)</div><div class="toggle-hint">Se muestra en el navegador de servidores</div></div>
+          <label class="toggle"><input type="checkbox" id="ini-Public" onchange="syncIni('Public',this.checked)"><span class="toggle-slider"></span></label>
+        </div>
+        <div class="toggle-row">
+          <div><div class="toggle-label">PVP</div><div class="toggle-hint">Jugadores pueden atacarse entre sí</div></div>
+          <label class="toggle"><input type="checkbox" id="ini-PVP" onchange="syncIni('PVP',this.checked)"><span class="toggle-slider"></span></label>
+        </div>
+        <div class="toggle-row">
+          <div><div class="toggle-label">Pausar cuando no hay jugadores (PauseEmpty)</div><div class="toggle-hint">El tiempo del juego se detiene si no hay nadie conectado</div></div>
+          <label class="toggle"><input type="checkbox" id="ini-PauseEmpty" onchange="syncIni('PauseEmpty',this.checked)"><span class="toggle-slider"></span></label>
+        </div>
+        <div class="toggle-row">
+          <div><div class="toggle-label">Chat global (/all)</div><div class="toggle-hint">Permite usar /all en el chat</div></div>
+          <label class="toggle"><input type="checkbox" id="ini-GlobalChat" onchange="syncIni('GlobalChat',this.checked)"><span class="toggle-slider"></span></label>
+        </div>
+        <div class="toggle-row">
+          <div><div class="toggle-label">Mostrar nombre de usuario sobre personaje (DisplayUserName)</div></div>
+          <label class="toggle"><input type="checkbox" id="ini-DisplayUserName" onchange="syncIni('DisplayUserName',this.checked)"><span class="toggle-slider"></span></label>
+        </div>
+
+        <div class="actions-bar">
+          <button class="btn btn-primary" onclick="downloadAll()">⬇ Descargar ambos archivos</button>
+        </div>
+      </div>
+
+      <!-- RED -->
+      <div class="tab-panel" id="tab-red">
+        <div class="section-title">Red & Jugadores</div>
+        <div class="field-grid three">
+          <div class="field">
+            <label>Máx. jugadores (MaxPlayers)</label>
+            <input type="number" id="ini-MaxPlayers" min="1" max="100" oninput="syncIni('MaxPlayers',this.value)">
+          </div>
+          <div class="field">
+            <label>Puerto principal (DefaultPort)</label>
+            <input type="number" id="ini-DefaultPort" oninput="syncIni('DefaultPort',this.value)">
+          </div>
+          <div class="field">
+            <label>Puerto UDP (UDPPort)</label>
+            <input type="number" id="ini-UDPPort" oninput="syncIni('UDPPort',this.value)">
+          </div>
+          <div class="field">
+            <label>Paquetes/seg (MaxPacketsPerSecond)</label>
+            <input type="number" id="ini-MaxPacketsPerSecond" oninput="syncIni('MaxPacketsPerSecond',this.value)">
+            <span class="hint">Red local: 600. Internet: 300</span>
+          </div>
+          <div class="field">
+            <label>Guardar mundo cada N min (SaveWorldEveryMinutes)</label>
+            <input type="number" id="ini-SaveWorldEveryMinutes" min="0" oninput="syncIni('SaveWorldEveryMinutes',this.value)">
+            <span class="hint">0 = solo al salir jugadores</span>
+          </div>
+          <div class="field">
+            <label>Límite de ping ms (PingLimit)</label>
+            <input type="number" id="ini-PingLimit" min="0" oninput="syncIni('PingLimit',this.value)">
+            <span class="hint">0 = sin límite</span>
+          </div>
+        </div>
+
+        <div class="toggle-row">
+          <div><div class="toggle-label">Servidor abierto (Open)</div><div class="toggle-hint">Si false, solo usuarios en whitelist pueden entrar</div></div>
+          <label class="toggle"><input type="checkbox" id="ini-Open" onchange="syncIni('Open',this.checked)"><span class="toggle-slider"></span></label>
+        </div>
+        <div class="toggle-row">
+          <div><div class="toggle-label">Sistema de seguridad PVP (SafetySystem)</div><div class="toggle-hint">Jugadores pueden activar/desactivar PVP individualmente</div></div>
+          <label class="toggle"><input type="checkbox" id="ini-SafetySystem" onchange="syncIni('SafetySystem',this.checked)"><span class="toggle-slider"></span></label>
+        </div>
+        <div class="toggle-row">
+          <div><div class="toggle-label">Verificar archivos Lua (DoLuaChecksum)</div><div class="toggle-hint">Expulsa jugadores con archivos distintos al servidor</div></div>
+          <label class="toggle"><input type="checkbox" id="ini-DoLuaChecksum" onchange="syncIni('DoLuaChecksum',this.checked)"><span class="toggle-slider"></span></label>
+        </div>
+
+        <div class="actions-bar">
+          <button class="btn btn-primary" onclick="downloadAll()">⬇ Descargar ambos archivos</button>
+        </div>
+      </div>
+
+      <!-- MODS -->
+      <div class="tab-panel" id="tab-mods">
+        <div class="section-title">Gestión de Mods</div>
+        <div class="badge-warn">⚠ Cambiar mods en partida existente puede corromper el save</div>
+
+        <div style="margin-bottom:16px; font-size:13px; color:var(--text2)">
+          Mods activos: <span id="mod-count" style="color:var(--accent); font-family:var(--mono)">0</span>
+        </div>
+
+        <div class="mod-list" id="mod-list"></div>
+
+        <div class="add-mod-box">
+          <div class="section-title" style="margin-bottom:10px">Agregar mod — pega el bloque del Workshop</div>
+          <textarea id="mod-input" placeholder="Workshop ID: 3714335263
+Mod ID: BB_CommonSenseRoy
+
+Puedes pegar varios bloques a la vez, separados por línea en blanco"></textarea>
+          <button class="btn btn-primary btn-sm" onclick="parseMods()">+ Agregar mods</button>
+        </div>
+
+        <div class="section-title" style="margin-top:20px">Workshop IDs raw</div>
+        <div class="field">
+          <textarea id="ini-WorkshopItems" rows="3" oninput="syncIni('WorkshopItems',this.value)" placeholder="IDs separados por ;"></textarea>
+        </div>
+        <div class="section-title" style="margin-top:14px">Mod IDs raw</div>
+        <div class="field">
+          <textarea id="ini-Mods" rows="3" oninput="syncIni('Mods',this.value); renderModList()" placeholder="IDs separados por ;"></textarea>
+        </div>
+
+        <div class="actions-bar">
+          <button class="btn btn-primary" onclick="downloadAll()">⬇ Descargar ambos archivos</button>
+        </div>
+      </div>
+
+      <!-- ZOMBIES -->
+      <div class="tab-panel" id="tab-zombies">
+        <div class="section-title">Configuración de Zombies</div>
+        <div class="field-grid">
+          <div class="field">
+            <label>Población (Zombies)</label>
+            <select id="lua-Zombies" onchange="syncLua('Zombies',this.value)">
+              <option value="1">Zombicidio (máximo)</option>
+              <option value="2">Muy alto</option>
+              <option value="3">Alto</option>
+              <option value="4">Normal</option>
+              <option value="5">Bajo</option>
+              <option value="6">Nada</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Distribución (Distribution)</label>
+            <select id="lua-Distribution" onchange="syncLua('Distribution',this.value)">
+              <option value="1">Enfoque urbano</option>
+              <option value="2">Uniforme</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Respawn de zombies (ZombieRespawn)</label>
+            <select id="lua-ZombieRespawn" onchange="syncLua('ZombieRespawn',this.value)">
+              <option value="1">Alto</option>
+              <option value="2">Normal</option>
+              <option value="3">Bajo</option>
+              <option value="4">Ninguno</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Velocidad zombies (ZombieConfig.Speed)</label>
+            <select id="lua-ZombieConfig.Speed" onchange="syncLuaNested('ZombieConfig','Speed',this.value)">
+              <option value="1">Muy lento</option>
+              <option value="2">Lento</option>
+              <option value="3">Normal</option>
+              <option value="4">Rápido (corredor)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Fuerza zombies (ZombieConfig.Strength)</label>
+            <select id="lua-ZombieConfig.Strength" onchange="syncLuaNested('ZombieConfig','Strength',this.value)">
+              <option value="1">Débil</option>
+              <option value="2">Normal</option>
+              <option value="3">Fuerte</option>
+              <option value="4">Muy fuerte</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Vista zombies (ZombieConfig.Sight)</label>
+            <select id="lua-ZombieConfig.Sight" onchange="syncLuaNested('ZombieConfig','Sight',this.value)">
+              <option value="1">Pobre</option>
+              <option value="2">Normal</option>
+              <option value="3">Eagle Eye</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Oído zombies (ZombieConfig.Hearing)</label>
+            <select id="lua-ZombieConfig.Hearing" onchange="syncLuaNested('ZombieConfig','Hearing',this.value)">
+              <option value="1">Pobre</option>
+              <option value="2">Normal</option>
+              <option value="3">Oído fino</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Memoria zombies (ZombieConfig.Memory)</label>
+            <select id="lua-ZombieConfig.Memory" onchange="syncLuaNested('ZombieConfig','Memory',this.value)">
+              <option value="1">Ninguna</option>
+              <option value="2">Corta</option>
+              <option value="3">Normal</option>
+              <option value="4">Larga</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="toggle-row">
+          <div><div class="toggle-label">Zombies migran a celdas vacías (ZombieMigrate)</div></div>
+          <label class="toggle"><input type="checkbox" id="lua-ZombieMigrate" onchange="syncLua('ZombieMigrate',this.checked)"><span class="toggle-slider"></span></label>
+        </div>
+
+        <div class="actions-bar">
+          <button class="btn btn-primary" onclick="downloadAll()">⬇ Descargar ambos archivos</button>
+        </div>
+      </div>
+
+      <!-- MUNDO -->
+      <div class="tab-panel" id="tab-mundo">
+        <div class="section-title">Mundo & Tiempo</div>
+        <div class="field-grid three">
+          <div class="field">
+            <label>Duración del día (DayLength)</label>
+            <select id="lua-DayLength" onchange="syncLua('DayLength',this.value)">
+              <option value="1">15 min</option>
+              <option value="2">30 min</option>
+              <option value="3">1 hora</option>
+              <option value="4">1.5 horas</option>
+              <option value="5">2 horas</option>
+              <option value="6">3 horas</option>
+              <option value="7">4 horas</option>
+              <option value="15">12 horas</option>
+              <option value="27">Tiempo real</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Mes de inicio (StartMonth)</label>
+            <select id="lua-StartMonth" onchange="syncLua('StartMonth',this.value)">
+              <option value="1">Enero</option><option value="2">Febrero</option><option value="3">Marzo</option>
+              <option value="4">Abril</option><option value="5">Mayo</option><option value="6">Junio</option>
+              <option value="7">Julio</option><option value="8">Agosto</option><option value="9">Septiembre</option>
+              <option value="10">Octubre</option><option value="11">Noviembre</option><option value="12">Diciembre</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Hora de inicio (StartTime)</label>
+            <select id="lua-StartTime" onchange="syncLua('StartTime',this.value)">
+              <option value="1">7 AM</option><option value="2">9 AM</option><option value="3">12 PM</option>
+              <option value="4">2 PM</option><option value="5">5 PM</option><option value="6">9 PM</option>
+              <option value="7">12 AM</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field-grid">
+          <div class="field">
+            <label>Ciclo día/noche (DayNightCycle)</label>
+            <select id="lua-DayNightCycle" onchange="syncLua('DayNightCycle',this.value)">
+              <option value="1">Normal</option>
+              <option value="2">Siempre de día</option>
+              <option value="3">Siempre de noche</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Clima (ClimateCycle)</label>
+            <select id="lua-ClimateCycle" onchange="syncLua('ClimateCycle',this.value)">
+              <option value="1">Normal</option>
+              <option value="2">Sin clima</option>
+              <option value="3">Lluvia eterna</option>
+              <option value="4">Tormenta eterna</option>
+              <option value="5">Nieve eterna</option>
+              <option value="6">Ventisca eterna</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Corte de agua (WaterShut)</label>
+            <select id="lua-WaterShut" onchange="syncLua('WaterShut',this.value)">
+              <option value="1">Instantáneo</option>
+              <option value="2">0-30 días</option>
+              <option value="3">0-2 meses</option>
+              <option value="4">0-6 meses</option>
+              <option value="9">Desactivado</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Corte de electricidad (ElecShut)</label>
+            <select id="lua-ElecShut" onchange="syncLua('ElecShut',this.value)">
+              <option value="1">Instantáneo</option>
+              <option value="2">14-30 días</option>
+              <option value="3">14 días - 2 meses</option>
+              <option value="5">14 días - 1 año</option>
+              <option value="9">Desactivado</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="actions-bar">
+          <button class="btn btn-primary" onclick="downloadAll()">⬇ Descargar ambos archivos</button>
+        </div>
+      </div>
+
+      <!-- LOOT -->
+      <div class="tab-panel" id="tab-loot">
+        <div class="section-title">Multiplicadores de Loot (0 = nada, 1 = normal, 2 = doble, 4 = máximo)</div>
+        <div class="field-grid three">
+          <div class="loot-item"><label>Comida fresca</label><div class="slider-wrap"><input type="range" id="lua-FoodLootNew" min="0" max="4" step="0.1" oninput="syncLua('FoodLootNew',parseFloat(this.value));this.nextElementSibling.textContent=parseFloat(this.value).toFixed(1)"><span class="slider-val">0.8</span></div></div>
+          <div class="loot-item"><label>Comida enlatada</label><div class="slider-wrap"><input type="range" id="lua-CannedFoodLootNew" min="0" max="4" step="0.1" oninput="syncLua('CannedFoodLootNew',parseFloat(this.value));this.nextElementSibling.textContent=parseFloat(this.value).toFixed(1)"><span class="slider-val">0.6</span></div></div>
+          <div class="loot-item"><label>Medicina</label><div class="slider-wrap"><input type="range" id="lua-MedicalLootNew" min="0" max="4" step="0.1" oninput="syncLua('MedicalLootNew',parseFloat(this.value));this.nextElementSibling.textContent=parseFloat(this.value).toFixed(1)"><span class="slider-val">0.6</span></div></div>
+          <div class="loot-item"><label>Armas cuerpo a cuerpo</label><div class="slider-wrap"><input type="range" id="lua-WeaponLootNew" min="0" max="4" step="0.1" oninput="syncLua('WeaponLootNew',parseFloat(this.value));this.nextElementSibling.textContent=parseFloat(this.value).toFixed(1)"><span class="slider-val">0.6</span></div></div>
+          <div class="loot-item"><label>Armas de fuego</label><div class="slider-wrap"><input type="range" id="lua-RangedWeaponLootNew" min="0" max="4" step="0.1" oninput="syncLua('RangedWeaponLootNew',parseFloat(this.value));this.nextElementSibling.textContent=parseFloat(this.value).toFixed(1)"><span class="slider-val">1.2</span></div></div>
+          <div class="loot-item"><label>Munición</label><div class="slider-wrap"><input type="range" id="lua-AmmoLootNew" min="0" max="4" step="0.1" oninput="syncLua('AmmoLootNew',parseFloat(this.value));this.nextElementSibling.textContent=parseFloat(this.value).toFixed(1)"><span class="slider-val">0.6</span></div></div>
+          <div class="loot-item"><label>Supervivencia (camping)</label><div class="slider-wrap"><input type="range" id="lua-SurvivalGearsLootNew" min="0" max="4" step="0.1" oninput="syncLua('SurvivalGearsLootNew',parseFloat(this.value));this.nextElementSibling.textContent=parseFloat(this.value).toFixed(1)"><span class="slider-val">0.6</span></div></div>
+          <div class="loot-item"><label>Mecánica de vehículos</label><div class="slider-wrap"><input type="range" id="lua-MechanicsLootNew" min="0" max="4" step="0.1" oninput="syncLua('MechanicsLootNew',parseFloat(this.value));this.nextElementSibling.textContent=parseFloat(this.value).toFixed(1)"><span class="slider-val">0.6</span></div></div>
+          <div class="loot-item"><label>Ropa</label><div class="slider-wrap"><input type="range" id="lua-ClothingLootNew" min="0" max="4" step="0.1" oninput="syncLua('ClothingLootNew',parseFloat(this.value));this.nextElementSibling.textContent=parseFloat(this.value).toFixed(1)"><span class="slider-val">0.6</span></div></div>
+          <div class="loot-item"><label>Libros de habilidades</label><div class="slider-wrap"><input type="range" id="lua-SkillBookLoot" min="0" max="4" step="0.1" oninput="syncLua('SkillBookLoot',parseFloat(this.value));this.nextElementSibling.textContent=parseFloat(this.value).toFixed(1)"><span class="slider-val">0.6</span></div></div>
+          <div class="loot-item"><label>Otros</label><div class="slider-wrap"><input type="range" id="lua-OtherLootNew" min="0" max="4" step="0.1" oninput="syncLua('OtherLootNew',parseFloat(this.value));this.nextElementSibling.textContent=parseFloat(this.value).toFixed(1)"><span class="slider-val">0.8</span></div></div>
+          <div class="loot-item"><label>Llaves</label><div class="slider-wrap"><input type="range" id="lua-KeyLootNew" min="0" max="4" step="0.1" oninput="syncLua('KeyLootNew',parseFloat(this.value));this.nextElementSibling.textContent=parseFloat(this.value).toFixed(1)"><span class="slider-val">0.4</span></div></div>
+        </div>
+        <div class="actions-bar">
+          <button class="btn btn-primary" onclick="downloadAll()">⬇ Descargar ambos archivos</button>
+        </div>
+      </div>
+
+      <!-- XP -->
+      <div class="tab-panel" id="tab-xp">
+        <div class="section-title">Multiplicadores de XP</div>
+        <div class="field-grid">
+          <div class="field">
+            <label>XP Global (GlobalToggle = true usa este)</label>
+            <div class="slider-wrap">
+              <input type="range" id="lua-MultiplierConfig.Global" min="0" max="10" step="0.1"
+                oninput="syncLuaNested('MultiplierConfig','Global',parseFloat(this.value));document.getElementById('val-global').textContent=parseFloat(this.value).toFixed(1)">
+              <span class="slider-val" id="val-global">3.0</span>
+            </div>
+          </div>
+        </div>
+        <div class="toggle-row" style="margin-bottom:16px">
+          <div><div class="toggle-label">Usar multiplicador global para todas las habilidades</div></div>
+          <label class="toggle"><input type="checkbox" id="lua-MultiplierConfig.GlobalToggle" onchange="syncLuaNested('MultiplierConfig','GlobalToggle',this.checked)"><span class="toggle-slider"></span></label>
+        </div>
+
+        <div class="section-title">Habilidades individuales (se usa si GlobalToggle = false)</div>
+        <div class="xp-grid" id="xp-fields"></div>
+
+        <div class="actions-bar">
+          <button class="btn btn-primary" onclick="downloadAll()">⬇ Descargar ambos archivos</button>
+        </div>
+      </div>
+
+      <!-- RAW -->
+      <div class="tab-panel" id="tab-raw">
+        <div class="section-title">Editor Raw — .ini completo</div>
+        <div class="badge-warn">⚠ Editar directamente el texto. Los cambios aquí sobreescriben todo.</div>
+        <textarea id="raw-ini" rows="30" style="width:100%;margin-bottom:20px" oninput="iniRaw=this.value"></textarea>
+        <div class="section-title">Editor Raw — SandboxVars.lua completo</div>
+        <textarea id="raw-lua" rows="30" style="width:100%" oninput="luaRaw=this.value"></textarea>
+        <div class="actions-bar">
+          <button class="btn btn-primary" onclick="downloadAll()">⬇ Descargar ambos archivos</button>
+          <button class="btn btn-outline" onclick="refreshRaw()">↺ Refrescar desde formularios</button>
+        </div>
+      </div>
+
+    </div><!-- /content -->
+  </div><!-- /layout -->
+</div><!-- /editor -->
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ─── STATE ───────────────────────────────────────────
+let iniData = {};      // key -> value (strings)
+let luaData = {};      // flat key -> value
+let luaNested = {};    // section -> key -> value
+let iniRaw = '';
+let luaRaw = '';
+let iniFilename = 'server.ini';
+let luaFilename = 'server_SandboxVars.lua';
+let iniLoaded = false;
+let luaLoaded = false;
+
+// ─── LOAD FILES ──────────────────────────────────────
+function loadINI(input) {
+  const file = input.files[0];
+  if (!file) return;
+  iniFilename = file.name;
+  const reader = new FileReader();
+  reader.onload = e => {
+    iniRaw = e.target.result;
+    iniData = parseINI(iniRaw);
+    iniLoaded = true;
+    document.getElementById('ini-label').textContent = '✓ ' + file.name;
+    document.getElementById('card-ini').classList.add('loaded');
+    checkBothLoaded();
+  };
+  reader.readAsText(file);
+}
+
+function loadLUA(input) {
+  const file = input.files[0];
+  if (!file) return;
+  luaFilename = file.name;
+  const reader = new FileReader();
+  reader.onload = e => {
+    luaRaw = e.target.result;
+    parseLUA(luaRaw);
+    luaLoaded = true;
+    document.getElementById('lua-label').textContent = '✓ ' + file.name;
+    document.getElementById('card-lua').classList.add('loaded');
+    checkBothLoaded();
+  };
+  reader.readAsText(file);
+}
+
+function checkBothLoaded() {
+  const st = document.getElementById('load-status');
+  const btn = document.getElementById('btn-enter');
+  if (iniLoaded && luaLoaded) {
+    st.textContent = '✓ Ambos archivos cargados';
+    st.className = 'load-status ok';
+    btn.style.display = '';
+  } else if (iniLoaded) {
+    st.textContent = 'Falta: _SandboxVars.lua';
+  } else if (luaLoaded) {
+    st.textContent = 'Falta: .ini';
+  }
+}
+
+// ─── PARSE INI ───────────────────────────────────────
+function parseINI(text) {
+  const data = {};
+  text.split(/\r?\n/).forEach(line => {
+    if (line.trim().startsWith('#') || !line.includes('=')) return;
+    const idx = line.indexOf('=');
+    const key = line.substring(0, idx).trim();
+    const val = line.substring(idx + 1).trim();
+    data[key] = val;
+  });
+  return data;
+}
+
+function buildINI() {
+  return iniRaw.replace(/\r?\n/g, '\n').split('\n').map(line => {
+    if (line.trim().startsWith('#') || !line.includes('=')) return line;
+    const idx = line.indexOf('=');
+    const key = line.substring(0, idx).trim();
+    if (key in iniData) return key + '=' + iniData[key];
+    return line;
+  }).join('\n');
+}
+
+// ─── PARSE LUA ───────────────────────────────────────
+function parseLUA(text) {
+  // flat keys
+  const flat = /^\s{4}(\w+)\s*=\s*([^,\n\r]+),?/gm;
+  let m;
+  while ((m = flat.exec(text)) !== null) {
+    luaData[m[1]] = m[2].trim().replace(/,$/, '');
+  }
+  // nested: SectionName = { ... Key = val, }
+  const sectionRe = /(\w+)\s*=\s*\{([^}]+)\}/gs;
+  while ((m = sectionRe.exec(text)) !== null) {
+    const section = m[1];
+    const body = m[2];
+    if (!luaNested[section]) luaNested[section] = {};
+    const kvRe = /(\w+)\s*=\s*([^,\n\r]+)/g;
+    let kv;
+    while ((kv = kvRe.exec(body)) !== null) {
+      luaNested[section][kv[1]] = kv[2].trim().replace(/,$/, '');
+    }
+  }
+}
+
+function buildLUA() {
+  let out = luaRaw;
+  // flat
+  for (const [k, v] of Object.entries(luaData)) {
+    out = out.replace(
+      new RegExp(`(\\s{4}${k}\\s*=\\s*)[^,\\n\\r]+`, 'g'),
+      `$1${v}`
+    );
+  }
+  // nested
+  for (const [section, keys] of Object.entries(luaNested)) {
+    for (const [k, v] of Object.entries(keys)) {
+      // match inside section block
+      const sRe = new RegExp(`(${section}\\s*=\\s*\\{[^}]*?${k}\\s*=\\s*)[^,\\n\\r]+`, 'gs');
+      out = out.replace(sRe, `$1${v}`);
+    }
+  }
+  return out;
+}
+
+// ─── SYNC HELPERS ────────────────────────────────────
+function syncIni(key, val) {
+  if (typeof val === 'boolean') val = val ? 'true' : 'false';
+  iniData[key] = String(val);
+  refreshRaw();
+}
+
+function syncLua(key, val) {
+  if (typeof val === 'boolean') val = val ? 'true' : 'false';
+  luaData[key] = String(val);
+  refreshRaw();
+}
+
+function syncLuaNested(section, key, val) {
+  if (typeof val === 'boolean') val = val ? 'true' : 'false';
+  if (!luaNested[section]) luaNested[section] = {};
+  luaNested[section][key] = String(val);
+  refreshRaw();
+}
+
+function refreshRaw() {
+  document.getElementById('raw-ini').value = buildINI();
+  document.getElementById('raw-lua').value = buildLUA();
+}
+
+// ─── POPULATE FORM ───────────────────────────────────
+function populateForm() {
+  // INI text inputs
+  ['PublicName','Password','ServerWelcomeMessage','Map','MaxPlayers','DefaultPort','UDPPort',
+   'MaxPacketsPerSecond','SaveWorldEveryMinutes','PingLimit','WorkshopItems','Mods'].forEach(k => {
+    const el = document.getElementById('ini-' + k);
+    if (el && iniData[k] !== undefined) el.value = iniData[k];
+  });
+  // INI booleans
+  ['PVP','Public','PauseEmpty','GlobalChat','DisplayUserName','Open','SafetySystem','DoLuaChecksum'].forEach(k => {
+    const el = document.getElementById('ini-' + k);
+    if (el && iniData[k] !== undefined) el.checked = iniData[k] === 'true';
+  });
+  // LUA selects (flat)
+  ['Zombies','Distribution','ZombieRespawn','DayLength','StartMonth','StartTime',
+   'DayNightCycle','ClimateCycle','WaterShut','ElecShut'].forEach(k => {
+    const el = document.getElementById('lua-' + k);
+    if (el && luaData[k] !== undefined) el.value = luaData[k];
+  });
+  // LUA booleans (flat)
+  ['ZombieMigrate'].forEach(k => {
+    const el = document.getElementById('lua-' + k);
+    if (el && luaData[k] !== undefined) el.checked = luaData[k] === 'true';
+  });
+  // LUA sliders (flat)
+  ['FoodLootNew','CannedFoodLootNew','MedicalLootNew','WeaponLootNew','RangedWeaponLootNew',
+   'AmmoLootNew','SurvivalGearsLootNew','MechanicsLootNew','ClothingLootNew','SkillBookLoot',
+   'OtherLootNew','KeyLootNew'].forEach(k => {
+    const el = document.getElementById('lua-' + k);
+    if (el && luaData[k] !== undefined) {
+      el.value = luaData[k];
+      el.nextElementSibling.textContent = parseFloat(luaData[k]).toFixed(1);
+    }
+  });
+  // LUA nested — ZombieConfig
+  ['Speed','Strength','Sight','Hearing','Memory'].forEach(k => {
+    const el = document.getElementById('lua-ZombieConfig.' + k);
+    if (el && luaNested.ZombieConfig && luaNested.ZombieConfig[k] !== undefined)
+      el.value = luaNested.ZombieConfig[k];
+  });
+  // MultiplierConfig
+  const mc = luaNested.MultiplierConfig || {};
+  if (mc.Global) {
+    const el = document.getElementById('lua-MultiplierConfig.Global');
+    if (el) { el.value = mc.Global; document.getElementById('val-global').textContent = parseFloat(mc.Global).toFixed(1); }
+  }
+  if (mc.GlobalToggle !== undefined) {
+    const el = document.getElementById('lua-MultiplierConfig.GlobalToggle');
+    if (el) el.checked = mc.GlobalToggle === 'true';
+  }
+
+  // XP individual skills
+  const skills = ['Fitness','Strength','Sprinting','Lightfoot','Nimble','Sneak',
+    'Axe','Blunt','SmallBlunt','LongBlade','SmallBlade','Spear','Maintenance',
+    'Woodwork','Cooking','Farming','Doctor','Electricity','MetalWelding','Mechanics',
+    'Tailoring','Aiming','Reloading','Fishing','Trapping','PlantScavenging'];
+  const xpGrid = document.getElementById('xp-fields');
+  xpGrid.innerHTML = '';
+  skills.forEach(s => {
+    const val = mc[s] || '1.0';
+    xpGrid.innerHTML += `<div class="loot-item">
+      <label>${s}</label>
+      <div class="slider-wrap">
+        <input type="range" min="0" max="10" step="0.1" value="${val}"
+          oninput="syncLuaNested('MultiplierConfig','${s}',parseFloat(this.value));this.nextElementSibling.textContent=parseFloat(this.value).toFixed(1)">
+        <span class="slider-val">${parseFloat(val).toFixed(1)}</span>
+      </div>
+    </div>`;
+  });
+
+  // header
+  document.getElementById('header-servername').textContent = iniData.PublicName || iniFilename.replace('.ini','');
+
+  // mod list
+  renderModList();
+
+  // raw
+  refreshRaw();
+}
+
+// ─── MOD LIST ────────────────────────────────────────
+function renderModList() {
+  const modIds = (iniData['Mods'] || '').split(';').filter(Boolean);
+  const workshopIds = (iniData['WorkshopItems'] || '').split(';').filter(Boolean);
+  const list = document.getElementById('mod-list');
+  document.getElementById('mod-count').textContent = modIds.length;
+  list.innerHTML = modIds.map((id, i) => `
+    <div class="mod-item">
+      <span class="mod-id">${id}</span>
+      <span class="mod-workshop">${workshopIds[i] ? 'WS: ' + workshopIds[i] : ''}</span>
+      <button class="mod-remove" onclick="removeMod(${i})" title="Eliminar">×</button>
+    </div>`).join('');
+}
+
+function removeMod(i) {
+  const modIds = (iniData['Mods'] || '').split(';').filter(Boolean);
+  const wsIds = (iniData['WorkshopItems'] || '').split(';').filter(Boolean);
+  modIds.splice(i, 1);
+  wsIds.splice(i, 1);
+  iniData['Mods'] = modIds.join(';');
+  iniData['WorkshopItems'] = wsIds.join(';');
+  document.getElementById('ini-Mods').value = iniData['Mods'];
+  document.getElementById('ini-WorkshopItems').value = iniData['WorkshopItems'];
+  renderModList();
+  refreshRaw();
+  toast('Mod eliminado');
+}
+
+function parseMods() {
+  const raw = document.getElementById('mod-input').value.trim();
+  if (!raw) return;
+
+  const blocks = raw.split(/\n\s*\n/).filter(Boolean);
+  let added = 0;
+
+  const modIds = (iniData['Mods'] || '').split(';').filter(Boolean);
+  const wsIds = (iniData['WorkshopItems'] || '').split(';').filter(Boolean);
+
+  blocks.forEach(block => {
+    const wsMatch = block.match(/Workshop\s*ID\s*[:\s]+(\d+)/i);
+    const modMatch = block.match(/Mod\s*ID\s*[:\s]+(\S+)/i);
+    if (wsMatch && modMatch) {
+      const ws = wsMatch[1].trim();
+      const mod = modMatch[1].trim();
+      if (!modIds.includes(mod)) { modIds.push(mod); wsIds.push(ws); added++; }
+    } else if (modMatch) {
+      const mod = modMatch[1].trim();
+      if (!modIds.includes(mod)) { modIds.push(mod); added++; }
+    }
+  });
+
+  iniData['Mods'] = modIds.join(';');
+  iniData['WorkshopItems'] = wsIds.join(';');
+  document.getElementById('ini-Mods').value = iniData['Mods'];
+  document.getElementById('ini-WorkshopItems').value = iniData['WorkshopItems'];
+  document.getElementById('mod-input').value = '';
+  renderModList();
+  refreshRaw();
+  toast(`${added} mod(s) agregado(s)`);
+}
+
+// ─── SHOW EDITOR ─────────────────────────────────────
+function showEditor() {
+  document.getElementById('load-screen').style.display = 'none';
+  document.getElementById('editor').style.display = 'block';
+  populateForm();
+}
+
+function resetAll() {
+  iniData = {}; luaData = {}; luaNested = {};
+  iniRaw = ''; luaRaw = '';
+  iniLoaded = false; luaLoaded = false;
+  document.getElementById('load-screen').style.display = '';
+  document.getElementById('editor').style.display = 'none';
+  document.getElementById('ini-label').textContent = 'Cargar .ini';
+  document.getElementById('lua-label').textContent = 'Cargar _SandboxVars.lua';
+  document.getElementById('card-ini').classList.remove('loaded');
+  document.getElementById('card-lua').classList.remove('loaded');
+  document.getElementById('load-status').textContent = 'Carga ambos archivos para continuar';
+  document.getElementById('load-status').className = 'load-status';
+  document.getElementById('btn-enter').style.display = 'none';
+}
+
+// ─── TABS ─────────────────────────────────────────────
+function showTab(id) {
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('tab-' + id).classList.add('active');
+  event.currentTarget.classList.add('active');
+  if (id === 'raw') refreshRaw();
+}
+
+// ─── DOWNLOAD ─────────────────────────────────────────
+function downloadAll() {
+  downloadText(buildINI(), iniFilename);
+  setTimeout(() => downloadText(buildLUA(), luaFilename), 300);
+  toast('Descargando archivos...');
+}
+
+function downloadText(text, filename) {
+  const a = document.createElement('a');
+  a.href = 'data:text/plain;charset=utf-8,' + encodeURIComponent(text);
+  a.download = filename;
+  a.click();
+}
+
+// ─── TOAST ───────────────────────────────────────────
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2200);
+}
+</script>
+</body>
+</html>
